@@ -9,5 +9,8 @@ def home():
 
 @app.get("/check")
 def check(url: str):
-    respuesta = httpx.get(url, follow_redirects=True)
-    return {"url": url, "status_code": respuesta.status_code}
+    try:
+        respuesta = httpx.get(url, follow_redirects=True, timeout=5)
+        return {"url": url, "status": "up", "status_code": respuesta.status_code}
+    except httpx.RequestError as e:
+        return {"url": url, "status": "down", "error": str(e)}
