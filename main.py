@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 
-from database import Site, engine
+from database import Site, engine, Check
 app = FastAPI()
 
 @app.get("/")
@@ -51,3 +51,47 @@ def delete_site(site_id: int):
             return {"message": f"Sitio con ID {site_id} eliminado exitosamente."}
         else:
             raise HTTPException(status_code=404, detail=f"No se encontró un sitio con ID {site_id}.")
+
+
+@app.post("/sites/{site_id}/check")
+def check_site(site_id: int):
+    with Session(engine) as session:
+        site = session.query(Site).filter(Site.id == site_id).first()
+        if not site:
+            raise HTTPException(status_code=404, detail=f"No se encontró un sitio con ID {site_id}.")
+        
+        try:
+            respuesta = httpx.get(site.url, follow_redirects=True, timeout=5)
+            tiempo_ms = round(respuesta.elapsed.total_seconds() * 1000)
+            estado = "up" if respuesta.status_code < 400 else "down"
+            
+            
+            new_check = Check(
+                site_id=site.id,
+                status=estado,
+                status_code=respuesta.status_code,
+                response_time_ms=tiempo_ms
+            )
+            session.add(new_check)
+            session.commit()
+
+            return {
+                "url": site.url,
+                "status": estado,
+                "status_code": respuesta.status_code,
+                "response_time_ms": tiempo_ms,
+            }
+        except httpx.RequestError as e:
+            try:
+                new_check = Check(
+                    site_id=site.id,
+                    status="down",
+                    status_code=None,
+                    response_time_ms=None
+                )
+                session.add(new_check)
+                session.commit()
+            except Exception as db_error:
+                raise HTTPException(status_code=500, detail=f"Error al guardar el registro de verificación: {str(db_error)}")
+        
+            return {"url": site.url, "status": "down", "error": str(e)}
