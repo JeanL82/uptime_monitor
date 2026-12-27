@@ -95,3 +95,23 @@ def check_site(site_id: int):
                 raise HTTPException(status_code=500, detail=f"Error al guardar el registro de verificación: {str(db_error)}")
         
             return {"url": site.url, "status": "down", "error": str(e)}
+
+
+@app.get("/sites/{site_id}/checks")
+def get_checks(site_id: int):
+    with Session(engine) as session:
+        site = session.query(Site).filter(Site.id == site_id).first()
+        if not site:
+            raise HTTPException(status_code=404, detail=f"No se encontró un sitio con ID {site_id}.")
+        
+        registros = session.query(Check).filter(Check.site_id == site_id).order_by(Check.checked_at.desc()).all()
+        return [
+            {
+                "id": registro.id,
+                "status": registro.status,
+                "status_code": registro.status_code,
+                "response_time_ms": registro.response_time_ms,
+                "checked_at": registro.checked_at.isoformat(),
+            }
+            for registro in registros
+        ]
