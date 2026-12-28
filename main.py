@@ -2,6 +2,7 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
+from sqlalchemy import func
 
 from database import Site, engine, Check
 app = FastAPI()
@@ -115,3 +116,32 @@ def get_checks(site_id: int):
             }
             for registro in registros
         ]
+
+
+@app.get("/sites/{site_id}/stats")
+def get_stats(site_id : int):
+    with Session(engine) as session:
+        site = session.query(Site).filter(Site.id == site_id).first()
+        if not site:
+            raise HTTPException(status_code=404, detail=f"No se encontró un sitio con ID {site_id}.")
+
+        registros = session.query(Check).filter(Check.site_id == site_id).count()
+        up_count= session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "up").count()
+        down_count = session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "down").count()
+        total_checks = registros
+        uptime_percentage = (up_count / total_checks) * 100 if total_checks > 0 else 0
+        avg_response_time = session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "up").with_entities(func.avg(Check.response_time_ms)).scalar()
+        
+        
+        return{
+        
+        "total_checks": total_checks,
+        "up": up_count,
+        "down": down_count,
+        "uptime_percentage": uptime_percentage,
+        "avg_response_time": avg_response_time
+        }
+   
+        
+   
+
