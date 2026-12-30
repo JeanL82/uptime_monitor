@@ -129,7 +129,7 @@ def get_stats(site_id : int):
         up_count= session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "up").count()
         down_count = session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "down").count()
         total_checks = registros
-        uptime_percentage = (up_count / total_checks) * 100 if total_checks > 0 else 0
+        uptime_percentage = round((up_count / total_checks) * 100, 2) if total_checks > 0 else None
         avg_response_time = session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "up").with_entities(func.avg(Check.response_time_ms)).scalar()
         
         
