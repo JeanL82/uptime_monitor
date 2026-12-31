@@ -19,6 +19,7 @@ A REST API that checks whether websites are up or down. It reports the status co
 - Follows redirects, so a site that redirects counts as up
 - Save, list and delete monitored sites (duplicate URLs are rejected)
 - Store every check in a history table and retrieve it, newest first
+- Automatically check saved sites every minute, with up to 10 checks in progress at once
 
 ## Getting started
 
@@ -62,6 +63,7 @@ The SQLite database (`monitor.db`) is created automatically on first run.
 | DELETE | `/sites/{site_id}` | Delete a site (404 if it does not exist) |
 | POST | `/sites/{site_id}/check` | Check a saved site and store the result |
 | GET | `/sites/{site_id}/checks` | Get the check history of a site, newest first |
+| GET | `/sites/{site_id}/stats` | Get check totals, uptime percentage and average response time |
 
 ### Example
 
@@ -101,6 +103,8 @@ A site counts as `up` when its final status code is below 400.
 uptime_monitor/
 ├── main.py            # FastAPI app and endpoints
 ├── database.py        # SQLAlchemy engine and models
+├── monitoring.py      # Concurrent checks for saved sites
+├── scheduler.py       # Periodic check scheduling
 ├── requirements.txt
 └── README.md
 ```
@@ -111,8 +115,8 @@ uptime_monitor/
 - [x] Error handling for timeouts and connection failures
 - [x] Save, list and delete monitored sites
 - [x] Check history stored in the database
-- [ ] Uptime percentage and average response time per site
-- [ ] Automatic checks on a schedule
+- [x] Uptime percentage and average response time per site
+- [x] Automatic checks on a schedule
 - [ ] Simple web dashboard
 - [ ] User accounts and authentication
 - [ ] Automated tests

@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 import httpx
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
@@ -5,7 +7,20 @@ from fastapi import HTTPException
 from sqlalchemy import func
 
 from database import Site, engine, Check
-app = FastAPI()
+from scheduler import start_scheduler, stop_scheduler
+
+from pydantic import HttpUrl
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler()
+    try:
+        yield
+    finally:
+        stop_scheduler()
+
+
+app = FastAPI(lifespan=lifespan)
 
 @app.get("/")
 def home():
@@ -27,9 +42,9 @@ def check(url: str):
         return {"url": url, "status": "down", "error": str(e)}
 
 @app.post("/sites")
-def add_site(url : str):
+def add_site(url : HttpUrl):
     with Session(engine) as session:
-        new_site = Site(url=url)
+        new_site = Site(url= str(url))
         session.add(new_site)
         session.commit()
         return {"message": f"Sitio {url} agregado exitosamente."}
@@ -97,7 +112,6 @@ def check_site(site_id: int):
         
             return {"url": site.url, "status": "down", "error": str(e)}
 
-
 @app.get("/sites/{site_id}/checks")
 def get_checks(site_id: int):
     with Session(engine) as session:
@@ -129,7 +143,7 @@ def get_stats(site_id : int):
         up_count= session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "up").count()
         down_count = session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "down").count()
         total_checks = registros
-        uptime_percentage = round((up_count / total_checks) * 100, 2) if total_checks > 0 else None
+        uptime_percentage = round((up_count / total_checks) * 100, 1) if total_checks > 0 else None
         avg_response_time = session.query(Check).filter(Check.site_id == site_id).filter(Check.status == "up").with_entities(func.avg(Check.response_time_ms)).scalar()
         
         
